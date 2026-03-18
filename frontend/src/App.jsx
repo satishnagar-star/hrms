@@ -21,6 +21,7 @@ import { SuperSystemLogsPage } from "./pages/SuperSystemLogsPage";
 import { SuperAllTicketsPage } from "./pages/SuperAllTicketsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SuperUploadAttendancePage } from "./pages/SuperUploadAttendancePage";
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
                 <Route path="super/all-employees" element={<SuperAllEmployeesPage />} />
                 <Route path="super/create-employee" element={<SuperCreateEmployeePage />} />
                 <Route path="super/delete-employee" element={<SuperDeleteEmployeePage />} />
+                <Route path="super/upload-attendance" element={<SuperUploadAttendancePage />} />
                 <Route path="super/system-logs" element={<SuperSystemLogsPage />} />
                 <Route path="super/all-tickets" element={<SuperAllTicketsPage />} />
               </Route>

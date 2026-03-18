@@ -10,8 +10,8 @@ import { authStore } from "../context/authStore";
 export function LoginPage() {
   const navigate = useNavigate();
   const setAuth = authStore((s) => s.setAuth);
-  const [employeeCode, setEmployeeCode] = useState("");
-  const [password, setPassword] = useState("");
+  const [employeeCode, setEmployeeCode] = useState("BTP660");
+  const [password, setPassword] = useState("123456");
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e) {
@@ -69,7 +69,7 @@ export function LoginPage() {
                 Sign in
               </Button>
               <div className="text-xs text-black/50">
-                This app talks to Google Sheets only via the backend middleware.
+                Secured with MongoDB Atlas &amp; JWT authentication.
               </div>
             </form>
           </Card>

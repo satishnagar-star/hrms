@@ -1,73 +1,65 @@
-import axios from "axios";
-import { env } from "../config/env.js";
+import { User } from "../models/User.js";
+import { Attendance } from "../models/Attendance.js";
 import { HttpError } from "../utils/httpError.js";
 
-const client = axios.create({
-  baseURL: env.GAS_BASE_URL,
-  timeout: 15000,
-});
-
-function normalizeAxiosError(e) {
-  const status = e?.response?.status;
-  const data = e?.response?.data;
-  const message =
-    typeof data?.message === "string"
-      ? data.message
-      : e?.message || "Upstream error";
-  return new HttpError(status && status >= 400 ? 502 : 502, message, {
-    upstreamStatus: status,
-  });
-}
-
 export const gasApi = {
+  /**
+   * Authenticate a user by emp_code and password.
+   * Returns { success, user } matching the shape the controllers expect.
+   */
   async login({ code, pass }) {
-    try {
-      const res = await client.get("", { params: { action: "login", code, pass } });
-      return res.data;
-    } catch (e) {
-      throw normalizeAxiosError(e);
+    const doc = await User.findOne({ emp_code: code.toUpperCase() });
+    if (!doc) {
+      return { success: false, message: "Invalid employee code or password" };
     }
+    const match = await doc.comparePassword(pass);
+    if (!match) {
+      return { success: false, message: "Invalid employee code or password" };
+    }
+    return {
+      success: true,
+      user: {
+        code: doc.emp_code,
+        name: doc.name,
+        department: doc.department,
+        role: doc.role,
+      },
+    };
   },
 
+  /**
+   * Change a user's password.
+   */
   async changePassword({ code, newPass }) {
-    try {
-      const res = await client.get("", {
-        params: { action: "changePassword", code, newPass },
-      });
-      return res.data;
-    } catch (e) {
-      throw normalizeAxiosError(e);
+    const user = await User.findOne({ emp_code: code.toUpperCase() });
+    if (!user) {
+      throw new HttpError(404, "User not found");
     }
+    user.password = newPass; // pre-save hook hashes it
+    await user.save();
+    return { success: true, message: "Password changed successfully" };
   },
 
+  /**
+   * Get attendance records for an employee for a given month.
+   * Returns data in the shape the frontend expects.
+   */
   async attendance({ code, month }) {
-    try {
-      const res = await client.get("", {
-        params: { action: "attendance", code, month },
-      });
-      return res.data;
-    } catch (e) {
-      throw normalizeAxiosError(e);
-    }
+    const records = await Attendance.find({
+      emp_code: code.toUpperCase(),
+      month,
+    }).lean();
+    return {
+      success: true,
+      employee: { code: code.toUpperCase(), month },
+      records,
+    };
   },
 
-  // Assumes an existing GAS action that writes to the User_Comments sheet.
-  // Expected columns: TicketID, EmpCode, Name, Department, Comment, Reply, Status, Created_Date, Updated_Date
-  async createTicket({ code, name, department, comment }) {
-    try {
-      const res = await client.get("", {
-        params: {
-          action: "createTicket",
-          code,
-          name,
-          department,
-          comment,
-        },
-      });
-      return res.data;
-    } catch (e) {
-      throw normalizeAxiosError(e);
-    }
+  /**
+   * createTicket is no longer needed — commentsController handles persistence directly.
+   */
+  async createTicket() {
+    return { success: true };
   },
 };
-

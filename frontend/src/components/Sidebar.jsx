@@ -67,6 +67,7 @@ export function Sidebar({ role }) {
     { to: "/app/super/all-employees", label: "All Employees", icon: "users" },
     { to: "/app/super/create-employee", label: "Create Employee", icon: "users" },
     { to: "/app/super/delete-employee", label: "Delete Employee", icon: "users" },
+    { to: "/app/super/upload-attendance", label: "Upload Attendance", icon: "attendance" },
     { to: "/app/super/system-logs", label: "System Logs", icon: "logs" },
     { to: "/app/super/all-tickets", label: "All Tickets", icon: "tickets" },
   ];

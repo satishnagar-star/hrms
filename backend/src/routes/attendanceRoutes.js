@@ -13,3 +13,10 @@ attendanceRoutes.get(
 );
 attendanceRoutes.get("/:employeeCode", requireAuth, attendanceController.getByEmployee);
 
+attendanceRoutes.post(
+  "/upload",
+  requireAuth,
+  requireRole("SuperAdmin"),
+  attendanceController.uploadCsvData
+);
+

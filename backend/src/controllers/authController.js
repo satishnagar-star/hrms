@@ -24,22 +24,22 @@ export const authController = {
       return res.status(400).json({ success: false, message: "Invalid input", details: error.details });
     }
 
-    const gas = await gasApi.login({ code: value.employeeCode, pass: value.password });
+    const result = await gasApi.login({ code: value.employeeCode, pass: value.password });
 
-    if (!gas?.success || !gas?.user) {
+    if (!result?.success || !result?.user) {
       await store.appendLog({
         type: "auth.login_failed",
         at: new Date().toISOString(),
         employeeCode: value.employeeCode,
       });
-      return res.status(200).json(gas);
+      return res.status(200).json(result);
     }
 
     const claims = {
-      code: gas.user.code,
-      name: gas.user.name,
-      department: gas.user.department,
-      role: gas.user.role,
+      code: result.user.code,
+      name: result.user.name,
+      department: result.user.department,
+      role: result.user.role,
     };
     const token = signAccessToken(claims);
 
@@ -51,7 +51,7 @@ export const authController = {
       department: claims.department,
     });
 
-    return res.json({ success: true, token, user: gas.user });
+    return res.json({ success: true, token, user: result.user });
   }),
 
   changePassword: asyncHandler(async (req, res) => {
@@ -71,7 +71,7 @@ export const authController = {
       return res.status(403).json({ success: false, message: "Forbidden" });
     }
 
-    const gas = await gasApi.changePassword({ code: targetCode, newPass: value.newPassword });
+    const result = await gasApi.changePassword({ code: targetCode, newPass: value.newPassword });
 
     await store.appendLog({
       type: "auth.change_password",
@@ -80,7 +80,6 @@ export const authController = {
       by: requester.code,
     });
 
-    return res.json(gas);
+    return res.json(result);
   }),
 };
-

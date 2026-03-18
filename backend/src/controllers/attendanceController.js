@@ -1,7 +1,7 @@
 import Joi from "joi";
-import { gasApi } from "../services/gasApiService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { store } from "../services/dataStore.js";
+import { Attendance } from "../models/Attendance.js";
 
 const monthSchema = Joi.string()
   .pattern(/^\d{4}-\d{2}$/)
@@ -11,28 +11,6 @@ function currentMonth() {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   return `${d.getFullYear()}-${m}`;
-}
-
-function pLimit(concurrency) {
-  const queue = [];
-  let active = 0;
-  const next = () => {
-    if (active >= concurrency) return;
-    const item = queue.shift();
-    if (!item) return;
-    active++;
-    item()
-      .catch(() => {})
-      .finally(() => {
-        active--;
-        next();
-      });
-  };
-  return (fn) =>
-    new Promise((resolve, reject) => {
-      queue.push(() => Promise.resolve().then(fn).then(resolve, reject));
-      next();
-    });
 }
 
 export const attendanceController = {
@@ -47,17 +25,23 @@ export const attendanceController = {
       return res.status(403).json({ success: false, message: "Forbidden" });
     }
 
-    const gas = await gasApi.attendance({ code: employeeCode, month });
+    // Find employee info from users
+    const employees = await store.getEmployees();
+    const employee = employees.find((e) => e.code === employeeCode);
 
     if (requester.role === "Admin") {
-      const dept = gas?.employee?.department;
-      if (dept && dept !== requester.department) {
+      if (employee && employee.department !== requester.department) {
         return res.status(403).json({ success: false, message: "Forbidden" });
       }
     }
 
-    // CRITICAL: do not alter GAS response structure
-    return res.json(gas);
+    const records = await Attendance.find({ emp_code: employeeCode.toUpperCase(), month }).lean();
+
+    return res.json({
+      success: true,
+      employee: employee ?? { code: employeeCode, month },
+      records,
+    });
   }),
 
   getAll: asyncHandler(async (req, res) => {
@@ -71,15 +55,15 @@ export const attendanceController = {
     }
 
     const employees = await store.getEmployees();
-    const limit = pLimit(5);
     const results = await Promise.all(
-      employees.map((e) =>
-        limit(async () => ({
-          code: e.code,
-          month,
-          data: await gasApi.attendance({ code: e.code, month }),
-        }))
-      )
+      employees.map(async (e) => ({
+        code: e.code,
+        month,
+        data: {
+          success: true,
+          records: await Attendance.find({ emp_code: e.code.toUpperCase(), month }).lean(),
+        },
+      }))
     );
 
     return res.json({ success: true, month, count: results.length, results });
@@ -98,18 +82,37 @@ export const attendanceController = {
     }
 
     const employees = (await store.getEmployees()).filter((e) => e.department === dept);
-    const limit = pLimit(5);
     const results = await Promise.all(
-      employees.map((e) =>
-        limit(async () => ({
-          code: e.code,
-          month,
-          data: await gasApi.attendance({ code: e.code, month }),
-        }))
-      )
+      employees.map(async (e) => ({
+        code: e.code,
+        month,
+        data: {
+          success: true,
+          records: await Attendance.find({ emp_code: e.code.toUpperCase(), month }).lean(),
+        },
+      }))
     );
 
     return res.json({ success: true, department: dept, month, count: results.length, results });
   }),
-};
 
+  uploadCsvData: asyncHandler(async (req, res) => {
+    const { documents } = req.body;
+
+    if (!documents || !Array.isArray(documents) || documents.length === 0) {
+      return res.status(400).json({ success: false, error: "No documents provided for insertion." });
+    }
+
+    try {
+      const result = await Attendance.insertMany(documents, { ordered: false });
+      return res.status(200).json({
+        success: true,
+        message: `Successfully inserted ${result.length} records.`,
+        insertedCount: result.length,
+      });
+    } catch (err) {
+      console.error("Error inserting attendance into MongoDB:", err.message);
+      return res.status(500).json({ success: false, error: "Insert failed", details: err.message });
+    }
+  }),
+};
